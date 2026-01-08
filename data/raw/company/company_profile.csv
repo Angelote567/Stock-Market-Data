@@ -1,0 +1,5 @@
+ticker,short_name,long_name,sector,industry,country,currency,exchange,website
+ADBE,Adobe Inc.,Adobe Inc.,Technology,Software - Application,United States,USD,NMS,https://www.adobe.com
+NVO,Novo Nordisk A/S,Novo Nordisk A/S,Healthcare,Drug Manufacturers - General,Denmark,USD,NYQ,https://www.novonordisk.com
+NA9.DE,Nagarro SE                    N,Nagarro SE,Technology,Information Technology Services,Germany,EUR,GER,https://www.nagarro.com
+FISV,"Fiserv, Inc.","Fiserv, Inc.",,,,USD,NMS,

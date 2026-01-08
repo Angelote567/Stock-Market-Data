@@ -3,30 +3,31 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
-from datetime import timezone
 from pathlib import Path
 import sys
 
 import pandas as pd
 import yfinance as yf
 
+
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 RAW_DIR = PROJECT_ROOT / "data" / "raw" / "prices"
 
-DEFAULT_TICKERS = ["ADBE", "NVO", "NA9.DE", "FISV"]  # si FISV falla, probaremos FI
+DEFAULT_TICKERS = ["ADBE", "NVO", "NA9.DE", "FISV"]
 
 
 def _parse_args() -> argparse.Namespace:
-    p = argparse.ArgumentParser(description="Ingest daily stock prices from Yahoo Finance (yfinance).")
-    p.add_argument("--tickers", nargs="*", default=DEFAULT_TICKERS, help="Tickers (Yahoo format).")
-    p.add_argument("--years", type=int, default=15, help="How many years of history to fetch.")
-    p.add_argument("--interval", type=str, default="1d", help="Interval (default 1d).")
-    p.add_argument("--force-full", action="store_true", help="Re-download all history ignoring existing files.")
-    return p.parse_args()
+    parser = argparse.ArgumentParser(description="Ingest daily stock prices from Yahoo Finance (CSV raw layer).")
+    parser.add_argument("--tickers", nargs="*", default=DEFAULT_TICKERS, help="List of tickers (Yahoo format).")
+    parser.add_argument("--years", type=int, default=15, help="How many years of history to fetch.")
+    parser.add_argument("--interval", type=str, default="1d", help="Data interval (default 1d).")
+    parser.add_argument("--force-full", action="store_true", help="Ignore existing files and re-download all history.")
+    return parser.parse_args()
 
 
 def _today_utc_date() -> dt.date:
-    return dt.datetime.now(timezone.utc).date()
+    # Avoid utcnow() deprecation
+    return dt.datetime.now(dt.timezone.utc).date()
 
 
 def _start_date(years: int) -> dt.date:
@@ -37,80 +38,64 @@ def _ensure_dirs() -> None:
     RAW_DIR.mkdir(parents=True, exist_ok=True)
 
 
-def _read_existing(path: Path) -> pd.DataFrame | None:
+def _safe_filename(ticker: str) -> str:
+    # Keep dots, but replace any weird filesystem chars just in case
+    return "".join(c if c.isalnum() or c in "._-" else "_" for c in ticker)
+
+
+def _read_existing_csv(path: Path) -> pd.DataFrame | None:
     if not path.exists():
         return None
-    try:
-        df = pd.read_parquet(path)
-        df["date"] = pd.to_datetime(df["date"]).dt.date
-        return df
-    except Exception:
+    df = pd.read_csv(path)
+    if df.empty:
         return None
-
-
-def _flatten_columns(df: pd.DataFrame) -> pd.DataFrame:
-    """
-    yfinance puede devolver columnas MultiIndex. Aquí las aplanamos a strings.
-    Ej: ('Close', 'ADBE') -> 'close'
-    """
-    if isinstance(df.columns, pd.MultiIndex):
-        # Preferimos el primer nivel (Open/High/Low/Close/Adj Close/Volume)
-        # y lo normalizamos. El segundo nivel suele ser el ticker.
-        df.columns = [str(col[0]) for col in df.columns]
+    if "date" in df.columns:
+        df["date"] = pd.to_datetime(df["date"]).dt.date
     return df
 
 
-def _normalize_columns(df: pd.DataFrame) -> pd.DataFrame:
-    # Normaliza nombres a: open, high, low, close, adj_close, volume
-    rename_map = {}
-    for c in df.columns:
-        # ya son strings después de flatten
-        key = str(c).strip().lower().replace(" ", "_")
-        rename_map[c] = key
-    df = df.rename(columns=rename_map)
-
-    # A veces viene "adj_close" o "adj_close" con otras variantes
-    if "adj_close" not in df.columns and "adj_close" in df.columns:
-        pass
-
-    return df
-
-
-def _download(ticker: str, start: dt.date, end: dt.date, interval: str) -> pd.DataFrame:
-    df = yf.download(
-        tickers=ticker,
+def _download_history(ticker: str, start: dt.date, end: dt.date, interval: str) -> pd.DataFrame:
+    """
+    Use yf.Ticker().history() to avoid MultiIndex / tuple columns issues.
+    """
+    t = yf.Ticker(ticker)
+    df = t.history(
         start=start.isoformat(),
-        end=end.isoformat(),   # end es exclusivo
+        end=end.isoformat(),
         interval=interval,
         auto_adjust=False,
-        progress=False,
-        group_by="column",
-        threads=True,
+        actions=False,
     )
 
     if df is None or df.empty:
         return pd.DataFrame()
 
-    # Index -> columna fecha
     df = df.reset_index()
 
-    # Renombrar fecha a "date" si viene como "Date" o "Datetime"
-    if "Date" in df.columns:
-        df = df.rename(columns={"Date": "date"})
-    elif "Datetime" in df.columns:
-        df = df.rename(columns={"Datetime": "date"})
+    # Normalize date column name (can be Date or Datetime)
+    cols_lower = {c.lower(): c for c in df.columns}
+    if "date" in cols_lower:
+        df = df.rename(columns={cols_lower["date"]: "date"})
+    elif "datetime" in cols_lower:
+        df = df.rename(columns={cols_lower["datetime"]: "date"})
+    else:
+        raise ValueError(f"Could not find a date column for {ticker}. Columns: {df.columns.tolist()}")
 
-    # Aplanar si es MultiIndex (sobre todo para las columnas de precios)
-    df = _flatten_columns(df)
+    # Normalize OHLCV names
+    rename = {}
+    for c in df.columns:
+        cl = str(c).strip().lower().replace(" ", "_")
+        rename[c] = cl
+    df = df.rename(columns=rename)
 
-    # Normalizar columnas
-    df = _normalize_columns(df)
-
-    if "date" not in df.columns:
-        raise ValueError(f"Could not find 'date' column for {ticker}. Columns: {df.columns.tolist()}")
-
+    # Ensure expected columns exist
     df["date"] = pd.to_datetime(df["date"]).dt.date
     df["ticker"] = ticker
+
+    # yfinance history() returns: open, high, low, close, volume, dividends, stock_splits
+    # adj_close might not exist; we create it as NA (raw layer still consistent)
+    if "adj_close" not in df.columns:
+        df["adj_close"] = pd.NA
 
     keep = ["date", "ticker", "open", "high", "low", "close", "adj_close", "volume"]
     for col in keep:
@@ -121,25 +106,25 @@ def _download(ticker: str, start: dt.date, end: dt.date, interval: str) -> pd.Da
     return df
 
 
-def _append_and_save(existing: pd.DataFrame | None, new_df: pd.DataFrame, out_path: Path) -> pd.DataFrame:
+def _append_and_save_csv(existing: pd.DataFrame | None, new_df: pd.DataFrame, out_path: Path) -> pd.DataFrame:
     if existing is None or existing.empty:
         merged = new_df
     else:
         merged = pd.concat([existing, new_df], ignore_index=True)
         merged = merged.sort_values(["ticker", "date"]).drop_duplicates(["ticker", "date"])
 
-    merged.to_parquet(out_path, index=False)
+    merged.to_csv(out_path, index=False)
     return merged
 
 
 def ingest_one(ticker: str, years: int, interval: str, force_full: bool = False) -> None:
     _ensure_dirs()
-    out_path = RAW_DIR / f"{ticker}.parquet"
+    out_path = RAW_DIR / f"{_safe_filename(ticker)}.csv"
 
-    existing = None if force_full else _read_existing(out_path)
+    existing = None if force_full else _read_existing_csv(out_path)
 
     start = _start_date(years)
-    end = _today_utc_date() + dt.timedelta(days=1)
+    end = _today_utc_date() + dt.timedelta(days=1)  # end is exclusive
 
     if existing is not None and not existing.empty:
         last_date = pd.to_datetime(existing["date"]).max().date()
@@ -150,30 +135,21 @@ def ingest_one(ticker: str, years: int, interval: str, force_full: bool = False)
         return
 
     print(f"[INFO] Downloading {ticker} from {start} to {end} (interval={interval}) ...")
-    new_df = _download(ticker, start=start, end=end, interval=interval)
+    new_df = _download_history(ticker, start=start, end=end, interval=interval)
 
     if new_df.empty:
-        print(f"[WARN] No data returned for {ticker}. (Ticker may be wrong or data unavailable)")
+        print(f"[WARN] No data returned for {ticker}. (Ticker may be wrong or unavailable)")
         return
 
-    merged = _append_and_save(existing, new_df, out_path)
+    merged = _append_and_save_csv(existing, new_df, out_path)
     print(f"[OK] {ticker}: saved {len(merged)} rows -> {out_path}")
 
 
 def main() -> int:
     args = _parse_args()
 
-    # Fallback para Fiserv
-    tickers = args.tickers[:]
-    if "FISV" in tickers:
-        tickers = [t for t in tickers if t != "FISV"] + ["FISV", "FI"]
-
-    # quitar duplicados manteniendo orden
-    seen = set()
-    tickers = [t for t in tickers if not (t in seen or seen.add(t))]
-
     failures = 0
-    for t in tickers:
+    for t in args.tickers:
         try:
             ingest_one(t, years=args.years, interval=args.interval, force_full=args.force_full)
         except Exception as e:
