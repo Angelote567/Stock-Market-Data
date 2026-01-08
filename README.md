@@ -14,9 +14,10 @@ Nos va a permitir hacer insights comparando sectores distintos con el mismo pipe
 Arquitectura del proyecto:
 1. Fuentes de Datos:
     - Yahoo finance
+    - FRED
+    - Guardado en formato Parquet / CSV
 2. Ingesta:
     - Scripts de Python
-    - Guardado en formato Parquet / CSV
     - Datos sin transformar
 3. Staging / Transform:
     - Limpieza
@@ -31,3 +32,16 @@ Arquitectura del proyecto:
     - Logs + alertas
 7. Consumo
     - Looker Studio (dashboard)
+    
+    
+STAGING (limpieza + integración + features)
+1. Leer los csv con raw
+2. Limpiar / normalizar (fechas, tipos, nulos, duplicados)
+3. Integrar:
+    - precios + macro por fecha
+    - perfil empresa (sector/industry) por ticker
+    - earnings (flag “hay earnings hoy”) por ticker+fecha
+4. Generar features (returns, medias móviles, volatilidad)
+5. Guarde el resultado en data/staging/ en CSV
+Archivo: staging/transform_prices.py
+Salida: data/staging/market_daily_enriched.csv
