@@ -45,3 +45,16 @@ STAGING (limpieza + integración + features)
 5. Guarde el resultado en data/staging/ en CSV
 Archivo: staging/transform_prices.py
 Salida: data/staging/market_daily_enriched.csv
+
+Crear el Data Warehouse + Cargar tablas (ETL)
+SQL del esquema: warehouse/create_schema.sql
+Carga ETL: warehouse/load_fact_tables.py
+Base de datos: data/warehouse/market_dw.sqlite
+Información:
+    - dim_date: 3808. -> Cantidad de días de mercado
+    - dim_asset: 4 -> Cantidad de stickers de acciones
+    - fact_market_daily: 12602 -> Total de filas
+
+Data Quality + Alerting (monitorización real)
+1) Compruebe que los datos del DW tienen sentido
+2) Si algo falla → error + log (y opcionalmente alerta)
