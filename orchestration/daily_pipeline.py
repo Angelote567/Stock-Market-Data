@@ -1,10 +1,8 @@
-# orchestration/daily_pipeline.py
 from __future__ import annotations
-
-import sys
 from pathlib import Path
+import sys
 
-# ---- FIX: add project root to PYTHONPATH BEFORE local imports ----
+# Add project root to sys.path
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 
@@ -19,7 +17,6 @@ import time
 
 from monitoring.logger import get_logger
 
-
 STEPS = [
     ["python", "ingestion/ingest_prices.py", "--years", "15"],
     ["python", "ingestion/ingest_macro.py", "--years", "15"],
@@ -30,10 +27,12 @@ STEPS = [
     ["python", "warehouse/export_for_dashboard.py"],
 ]
 
+# Execute first step and log output
 def run_step(cmd: list[str], logger) -> None:
     logger.info(f"Running: {' '.join(cmd)}")
     start = time.time()
 
+    # Makes sure the command runs in the project root
     res = subprocess.run(
         cmd,
         cwd=str(PROJECT_ROOT),
@@ -42,6 +41,7 @@ def run_step(cmd: list[str], logger) -> None:
         env=os.environ.copy(),
     )
 
+    # Log results
     elapsed = time.time() - start
     logger.info(f"Finished in {elapsed:.2f}s: {' '.join(cmd)}")
 
@@ -57,16 +57,15 @@ def run_step(cmd: list[str], logger) -> None:
 def main() -> int:
     logger = get_logger("daily_pipeline")
 
-    logger.info("=== DAILY PIPELINE START ===")
+    logger.info("DAILY PIPELINE START")
     try:
         for cmd in STEPS:
             run_step(cmd, logger)
-        logger.info("=== DAILY PIPELINE SUCCESS ===")
+        logger.info("DAILY PIPELINE SUCCESS")
         return 0
     except Exception as e:
-        logger.error(f"=== DAILY PIPELINE FAILED: {e} ===")
+        logger.error(f"DAILY PIPELINE FAILED: {e}")
         return 1
-
 
 if __name__ == "__main__":
     raise SystemExit(main())

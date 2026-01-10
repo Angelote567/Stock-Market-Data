@@ -1,23 +1,19 @@
 from __future__ import annotations
-
+from pathlib import Path
 import argparse
 import sqlite3
-from pathlib import Path
 import sys
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DB_PATH = PROJECT_ROOT / "data" / "warehouse" / "market_dw.sqlite"
-
 
 def _parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Basic data quality checks on the Data Warehouse (SQLite).")
     p.add_argument("--db", type=str, default=str(DB_PATH), help="Path to SQLite DW.")
     return p.parse_args()
 
-
 def _q(conn: sqlite3.Connection, sql: str) -> int:
     return conn.execute(sql).fetchone()[0]
-
 
 def main() -> int:
     args = _parse_args()
@@ -86,7 +82,6 @@ def main() -> int:
 
     finally:
         conn.close()
-
 
 if __name__ == "__main__":
     raise SystemExit(main())

@@ -1,6 +1,4 @@
-# monitoring/logger.py
 from __future__ import annotations
-
 import logging
 from pathlib import Path
 import datetime as dt
@@ -8,7 +6,7 @@ import datetime as dt
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 LOG_DIR = PROJECT_ROOT / "data" / "logs"
 
-
+# Configure and get a logger
 def get_logger(name: str) -> logging.Logger:
     LOG_DIR.mkdir(parents=True, exist_ok=True)
 

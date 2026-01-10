@@ -1,40 +1,35 @@
-# warehouse/load_fact_tables.py
 from __future__ import annotations
-
+from pathlib import Path
 import argparse
 import sqlite3
-from pathlib import Path
-
 import pandas as pd
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
-STAGING_PATH = PROJECT_ROOT / "data" / "staging" / "market_daily_enriched.csv"
-DB_PATH = PROJECT_ROOT / "data" / "warehouse" / "market_dw.sqlite"
-SCHEMA_PATH = PROJECT_ROOT / "warehouse" / "create_schema.sql"
-
+STAGING_PATH = PROJECT_ROOT / "data" / "staging" / "market_daily_enriched.csv" # input staging file
+DB_PATH = PROJECT_ROOT / "data" / "warehouse" / "market_dw.sqlite" # output DW file
+SCHEMA_PATH = PROJECT_ROOT / "warehouse" / "create_schema.sql" # SQL schema file
 
 def _parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Load staging dataset into SQLite Data Warehouse (star schema).")
     p.add_argument("--recreate", action="store_true", help="Recreate schema (drops tables) before loading.")
     return p.parse_args()
 
-
+# Ensure necessary directories exist
 def _ensure_dirs() -> None:
     (PROJECT_ROOT / "data" / "warehouse").mkdir(parents=True, exist_ok=True)
 
-
+# Convert date to integer YYYYMMDD format
 def _date_id(d: pd.Series) -> pd.Series:
     # date -> YYYYMMDD integer
     dt_ = pd.to_datetime(d, errors="coerce")
     return (dt_.dt.year * 10000 + dt_.dt.month * 100 + dt_.dt.day).astype("Int64")
 
-
+# Execute schema SQL script
 def _exec_schema(conn: sqlite3.Connection) -> None:
     sql = SCHEMA_PATH.read_text(encoding="utf-8")
     conn.executescript(sql)
     conn.commit()
-
 
 def main() -> int:
     args = _parse_args()
@@ -55,7 +50,7 @@ def main() -> int:
         if args.recreate or not DB_PATH.exists():
             _exec_schema(conn)
 
-        # ---------- dim_date ----------
+        # Date dimension
         dim_date = pd.DataFrame({
             "date_id": df["date_id"],
             "date": df["date_str"],
@@ -68,7 +63,7 @@ def main() -> int:
         dim_date.to_sql("dim_date", conn, if_exists="append", index=False)
         conn.commit()
 
-        # ---------- dim_asset ----------
+        # Dim asset
         dim_asset = pd.DataFrame({"ticker": sorted(df["ticker"].astype(str).unique().tolist())})
         dim_asset.to_sql("dim_asset", conn, if_exists="append", index=False)
         conn.commit()
@@ -77,7 +72,7 @@ def main() -> int:
         asset_map = pd.read_sql_query("SELECT asset_id, ticker FROM dim_asset", conn)
         df = df.merge(asset_map, on="ticker", how="left")
 
-        # ---------- dim_company ----------
+        # Dim company
         company_cols = ["ticker", "short_name", "long_name", "sector", "industry", "country", "currency", "exchange"]
         for c in company_cols:
             if c not in df.columns:
@@ -90,7 +85,7 @@ def main() -> int:
         dim_company.to_sql("dim_company", conn, if_exists="append", index=False)
         conn.commit()
 
-        # ---------- dim_macro_daily ----------
+        # Dim macro daily
         macro_cols = ["fed_funds_rate", "cpi", "unemployment_rate"]
         for c in macro_cols:
             if c not in df.columns:
@@ -102,7 +97,7 @@ def main() -> int:
         dim_macro.to_sql("dim_macro_daily", conn, if_exists="append", index=False)
         conn.commit()
 
-        # ---------- fact_market_daily ----------
+        # Fact market daily
         fact_cols = [
             "date_id", "asset_id",
             "open", "high", "low", "close", "adj_close", "volume",
@@ -122,7 +117,7 @@ def main() -> int:
         fact.to_sql("fact_market_daily", conn, if_exists="append", index=False)
         conn.commit()
 
-        # ---------- sanity checks ----------
+        # Sanity check: counts
         n_dates = conn.execute("SELECT COUNT(*) FROM dim_date").fetchone()[0]
         n_assets = conn.execute("SELECT COUNT(*) FROM dim_asset").fetchone()[0]
         n_facts = conn.execute("SELECT COUNT(*) FROM fact_market_daily").fetchone()[0]
@@ -135,7 +130,6 @@ def main() -> int:
         conn.close()
 
     return 0
-
 
 if __name__ == "__main__":
     raise SystemExit(main())

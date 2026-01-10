@@ -11,15 +11,17 @@ import pandas as pd
 from fredapi import Fred
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
+# Root for raw macro data here
 RAW_DIR = PROJECT_ROOT / "data" / "raw" / "macro"
 
-# Indicadores recomendados (muy típicos y defendibles en el informe)
+# Default FRED series to download
 DEFAULT_SERIES = {
     "FEDFUNDS": "fed_funds_rate",   # Federal Funds Rate
     "CPIAUCSL": "cpi",              # Consumer Price Index (All Urban Consumers)
     "UNRATE": "unemployment_rate",  # Unemployment Rate
 }
 
+# Data ingestion arguments
 def _parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Ingest macro indicators from FRED (CSV raw layer).")
     parser.add_argument("--years", type=int, default=15, help="How many years of history to fetch.")
@@ -44,15 +46,13 @@ def _read_existing_csv(path: Path) -> pd.DataFrame | None:
     df["date"] = pd.to_datetime(df["date"]).dt.date
     return df
 
-
+# Download a single FRED series
 def _fetch_series(fred: Fred, series_id: str, start: dt.date, end: dt.date) -> pd.DataFrame:
     s = fred.get_series(series_id, observation_start=start.isoformat(), observation_end=end.isoformat())
-    # s es pandas Series con index datetime
     df = s.to_frame(name=series_id).reset_index()
     df = df.rename(columns={"index": "date"})
     df["date"] = pd.to_datetime(df["date"]).dt.date
     return df
-
 
 def main() -> int:
     args = _parse_args()

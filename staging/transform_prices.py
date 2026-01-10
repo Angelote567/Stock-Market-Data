@@ -17,9 +17,9 @@ RAW_EARNINGS_PATH = PROJECT_ROOT / "data" / "raw" / "company" / "earnings_dates.
 STAGING_DIR = PROJECT_ROOT / "data" / "staging"
 OUT_PATH = STAGING_DIR / "market_daily_enriched.csv"
 
-DEFAULT_TICKERS = ["ADBE", "NVO", "NA9.DE", "FISV"]  # ajusta si al final usas FI
+DEFAULT_TICKERS = ["ADBE", "NVO", "NA9.DE", "FISV"]
 
-
+# Data transformation + integration arguments
 def _parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Transform and integrate raw market datasets into staging (CSV).")
     p.add_argument("--tickers", nargs="*", default=DEFAULT_TICKERS, help="Tickers to include.")
@@ -30,7 +30,7 @@ def _parse_args() -> argparse.Namespace:
 def _ensure_dirs() -> None:
     STAGING_DIR.mkdir(parents=True, exist_ok=True)
 
-
+# Read raw prices for a given ticker
 def _read_prices(ticker: str) -> pd.DataFrame:
     path = RAW_PRICES_DIR / f"{ticker}.csv"
     if not path.exists():
@@ -52,8 +52,9 @@ def _read_prices(ticker: str) -> pd.DataFrame:
     df = df.drop_duplicates(subset=["ticker", "date"]).sort_values(["ticker", "date"])
     return df
 
-
+# Read and normalize macro data
 def _read_macro() -> pd.DataFrame:
+    # Normalize macro data
     df = pd.read_csv(RAW_MACRO_PATH)
     df["date"] = pd.to_datetime(df["date"], errors="coerce").dt.date
     # numeric all macro cols except date
@@ -63,7 +64,7 @@ def _read_macro() -> pd.DataFrame:
     df = df.dropna(subset=["date"]).drop_duplicates(subset=["date"]).sort_values("date")
     return df
 
-
+# Read and normalize company profile data
 def _read_profile() -> pd.DataFrame:
     df = pd.read_csv(RAW_PROFILE_PATH)
     df["ticker"] = df["ticker"].astype(str)
@@ -75,7 +76,7 @@ def _read_profile() -> pd.DataFrame:
     df = df[keep].drop_duplicates(subset=["ticker"])
     return df
 
-
+# Read and normalize earnings dates data
 def _read_earnings() -> pd.DataFrame:
     df = pd.read_csv(RAW_EARNINGS_PATH)
     if df.empty:
@@ -86,7 +87,7 @@ def _read_earnings() -> pd.DataFrame:
     df["is_earnings_day"] = 1
     return df[["ticker", "earnings_date", "is_earnings_day"]]
 
-
+# Add features to prices DataFrame
 def _add_features(prices: pd.DataFrame) -> pd.DataFrame:
     # Daily return per ticker
     prices = prices.copy()
@@ -101,7 +102,6 @@ def _add_features(prices: pd.DataFrame) -> pd.DataFrame:
     prices["vol_30"] = prices.groupby("ticker")["daily_return"].transform(lambda s: s.rolling(30).std())
 
     return prices
-
 
 def main() -> int:
     args = _parse_args()
