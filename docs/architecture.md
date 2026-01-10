@@ -1,12 +1,12 @@
 **Stock Market Data Engineering Pipeline for Market Analysis & Insights**
-**1**
-1. Business Problem & Motivation:
+**1.**
+ Business Problem & Motivation:
 Financial markets generate large volumes of data from multiple different sources, such as market prices, macroeconomic indicators and company-level information. In order to extract value from this data, it is necessary to design reliable and automated data pipelines that transform raw data into structured, high-quality datasets ready for analysis and decision-making.
 
 The objective of this project is to design and implement an end-to-end data engineering solution that collects, processes, integrates and stores financial market data, enabling analytical insights through dashboards and metrics. I focus on four companies from different sectors (technology, fintech, healthcare and IT services), which allows me to compare their behavior using a single unified pipeline.
 
-**2**
-2. Data Sources:
+**2.**
+ Data Sources:
 I use two different and complementary data sources:
 
 2.1 Yahoo Finance:
@@ -26,16 +26,16 @@ The FRED API is used to retrieve macroeconomic indicators that influence financi
 - Unemployment Rate
 These indicators allow me to enrich market data with macroeconomic context.
 
-**3**
-3. Architecture Overview:
+**3.**
+ Architecture Overview:
 Figure 1 shows the end-to-end architecture of the data engineering solution I designed.
 
 I ingest data daily from Yahoo Finance and FRED APIs using Python-based ingestion scripts. Raw data is stored as CSV files in a raw data layer in order to preserve the original structure of the sources. I then apply data cleaning, feature engineering and dataset integration in a staging layer, enriching stock prices with macroeconomic variables and company metadata.
 
 The processed data is loaded into a star-schema Data Warehouse implemented in SQLite. I apply data quality checks and logging mechanisms to ensure reliability and consistency. Finally, I export a prepared dataset for visualization and consumption through Looker Studio dashboards. All pipeline steps are orchestrated through a daily automated workflow.
 
-**4**
-4. Data Pipeline:
+**4.**
+ Data Pipeline:
 I implemented the ingestion layer using independent Python scripts:
 
 4.1 Ingestion Layer:
@@ -57,8 +57,8 @@ In the staging layer (staging/transform_prices.py), I perform:
 - Dataset integration (prices, macroeconomic indicators, company information and earnings)
 The output is a consolidated and enriched dataset stored in the staging area.
 
-**5**
-5. Data Warehouse Model:
+**5.**
+ Data Warehouse Model:
 I implemented the Data Warehouse using SQLite, following a star schema design.
 
 5.1 Fact Table:
@@ -72,8 +72,8 @@ I implemented the Data Warehouse using SQLite, following a star schema design.
 
 This model enables efficient analytical queries and simplifies data consumption.
 
-**6**
-6. Data Quality & Monitoring
+**6.**
+ Data Quality & Monitoring
 I implemented data quality checks in monitoring/data_quality.py, including:
 - Null checks on primary keys
 - Duplicate detection
@@ -87,8 +87,8 @@ The system sends an automatic alert in the following specific cases:
 - No new data detected: when the pipeline runs successfully but no new data is added for several consecutive days, which may indicate a problem with data updates.
 In all these cases, the pipeline execution stops and the error is recorded in the logs. In a production environment, these issues would be notified to the pipeline owner for review.
 
-**7**
-7. Orchestration:
+**7.**
+ Orchestration:
 I orchestrated the entire pipeline using a Python-based workflow (orchestration/daily_pipeline.py).
 The pipeline:
 - Runs end-to-end
@@ -99,8 +99,8 @@ This approach simulates a production-like batch data pipeline.
 Since the pipeline is executed once per day, orchestration could be handled using AWS EventBridge for scheduling, combined with AWS Lambda or a lightweight EC2 instance to trigger the ingestion and transformation processes. This approach is simpler and more cost-effective than more complex orchestration services for a workload of this size.
 
 
-**8**
-8. Data Consumption:
+**8.**
+ Data Consumption:
 I export a final dataset from the Data Warehouse using warehouse/export_for_dashboard.py.
 This CSV file is consumed by Looker Studio, where I build dashboards and KPIs to analyze:
 - Price evolution
@@ -109,8 +109,8 @@ This CSV file is consumed by Looker Studio, where I build dashboards and KPIs to
 - Sector-based comparisons
 - Impact of macroeconomic indicators
 
-**9**
-9. Scalability Considerations:
+**9.**
+ Scalability Considerations:
 Although the current solution is designed for a limited number of assets and daily data, I considered scalability for larger scenarios:
 - x10: more assets → partitioning by ticker
 - x100: longer historical periods → columnar storage (Parquet)
@@ -118,8 +118,8 @@ Although the current solution is designed for a limited number of assets and dai
 - x10⁶: massive datasets → cloud data warehouses (BigQuery, Redshift)
 The modular architecture allows easy migration to cloud-based solutions.
 
-**10**
-10. Cloud storage costs:
+**10.**
+ Cloud storage costs:
 To calculate these costs, I used: https://calculator.aws/
 In the current project scenario, the data volume is relatively small, requiring approximately 1 GB of storage. For data processing and analytics, I chose Amazon Redshift Serverless, since dedicated servers are not required for a small and periodic workload like the one in this project.
 
@@ -128,8 +128,8 @@ The selected configuration corresponds to a small workload, with a minimum base 
 Under these assumptions, the estimated cost provided by the AWS Pricing Calculator is approximately 47.21 USD per month. This cost is realistic and cost-efficient, offering more than enough processing capacity for the current data volume while avoiding unnecessary use of resources.
 
 
-**11**
-11. How AI Can Help:
+**11.**
+ How AI Can Help:
 Artificial Intelligence can improve several parts of the pipeline:
 - Anomaly detection on prices and volumes
 - Volatility forecasting for risk management
@@ -137,16 +137,16 @@ Artificial Intelligence can improve several parts of the pipeline:
 - Intelligent alerting based on historical patterns
 AI would add predictive and proactive capabilities to the system.
 
-**12**
-12. Privacy & Security Considerations:
+**12.**
+ Privacy & Security Considerations:
 This project does not process personal data, so privacy risks are minimal.
 I followed basic security best practices by:
 - Avoiding hardcoded API keys
 - Using environment variables for secrets
 - Excluding sensitive files from version control
 
-**13**
-13. How to Run the Project:
+**13.**
+ How to Run the Project:
 When you are in the root of the project. Execute:
 python orchestration/daily_pipeline.py
 
