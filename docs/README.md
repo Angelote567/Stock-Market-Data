@@ -1,3 +1,6 @@
+** Apuntes Angel ** 
+NO EVALUAR
+
 IDEA DE PROYECTO
 “Stock Market Data Engineering Pipeline for Market Analysis & Insights”
 
@@ -32,7 +35,7 @@ Arquitectura del proyecto:
     - Logs + alertas
 7. Consumo
     - Looker Studio (dashboard)
-    
+
     
 STAGING (limpieza + integración + features)
 1. Leer los csv con raw
@@ -58,3 +61,6 @@ Información:
 Data Quality + Alerting (monitorización real)
 1) Compruebe que los datos del DW tienen sentido
 2) Si algo falla → error + log (y opcionalmente alerta)
+
+** Apuntes Angel ** 
+NO EVALUAR
